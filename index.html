@@ -13,7 +13,7 @@ h1{font-size:clamp(34px,6vw,52px);letter-spacing:-.06em;margin:0}
 header p{color:#555;margin:8px 0 36px}
 label{display:block;font-size:12px;font-weight:700;letter-spacing:.15em;margin-bottom:10px}
 select,button{font:inherit}
-select{width:100%;padding:14px;border:1px solid #000;background:#fff;color:#000;border-radius:8px}
+select,input[type=search]{width:100%;padding:14px;border:1px solid #000;background:#fff;color:#000;border-radius:8px}input[type=search]{margin-bottom:10px}input[type=search]::placeholder{color:#777}#search-results{font-size:12px;color:#555;margin:8px 0 0}
 #card{margin-top:24px;width:100%;min-height:320px;border:2px solid #000;border-radius:16px;background:#000;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:24px;cursor:pointer;white-space:pre-wrap;overflow-wrap:anywhere}
 #card.answer{background:#fff;color:#000}
 #card[hidden]{display:none}
@@ -31,8 +31,11 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #777
 <body>
 <main>
 <header><h1>fiszki gibona.</h1><p>Wybierz zestaw. Pomyśl. Odkryj odpowiedź.</p></header>
-<label for="sets">ZESTAW FISZEK</label>
+<label for="search">WYSZUKAJ ZESTAW FISZEK</label>
+<input id="search" type="search" placeholder="Wpisz nazwę lub kategorię, np. geografia" autocomplete="off" aria-controls="sets" disabled>
+<label for="sets">WYBIERZ ZESTAW</label>
 <select id="sets" aria-label="Wybierz zestaw fiszek"><option value="">Wybierz plik CSV</option></select>
+<p id="search-results" role="status" aria-live="polite"></p>
 <p id="status" role="status">Ładowanie zestawów…</p>
 <button id="card" hidden type="button" aria-label="Pokaż odpowiedź lub następne pytanie"><span id="kind"></span><span id="content"></span><span id="hint"></span></button>
 <p id="count"></p>
@@ -56,7 +59,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #777
 'use strict';
 const REPO='iovsky/fiszki-gibona';
 const $=id=>document.getElementById(id);
-const select=$('sets'),card=$('card'),status=$('status');
+const select=$('sets'),search=$('search'),results=$('search-results'),card=$('card'),status=$('status');
 let files=[],deck=[],index=0,answer=false,request=0;
 function shuffle(a){
  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
@@ -97,8 +100,24 @@ async function get(url){
  if(!r.ok)throw Error('Nie udało się pobrać danych (HTTP '+r.status+').');
  return r;
 }
+function normalizeName(text){return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pl')}
+function showOptions(){
+ const query=normalizeName(search.value.trim());
+ const selected=select.value;
+ select.replaceChildren(new Option('Wybierz plik CSV',''));
+ let matches=0;
+ files.forEach((f,i)=>{
+  const name=f.path.slice(7).replace(/\.csv$/i,'').replace(/_/g,' ');
+  if(query&&!normalizeName(name).includes(query))return;
+  select.add(new Option(name,String(i)));
+  matches++;
+ });
+ if([...select.options].some(o=>o.value===selected))select.value=selected;
+ results.textContent=query?(matches?`Znaleziono zestawów: ${matches}`:'Brak zestawów pasujących do wyszukiwania.'):`Dostępnych zestawów: ${matches}`;
+}
+search.addEventListener('input',showOptions);
 async function init(){
- select.disabled=true;
+ select.disabled=true;search.disabled=true;
  try{
   const api='https://api.github.com/repos/'+REPO;
   const meta=await(await get(api)).json();
@@ -107,14 +126,13 @@ async function init(){
   if(tree.truncated)throw Error('Lista plików w repozytorium jest zbyt duża.');
   files=tree.tree.filter(x=>x.type==='blob'&&x.path.startsWith('fiszki/')&&/\.csv$/i.test(x.path))
     .sort((a,b)=>a.path.localeCompare(b.path,'pl'));
-  files.forEach((f,i)=>{
+  files.forEach(f=>{
    f.url='https://raw.githubusercontent.com/'+REPO+'/'+encodeURIComponent(branch)+'/'+f.path.split('/').map(encodeURIComponent).join('/');
-   const name=f.path.slice(7).replace(/\.csv$/i,'').replace(/_/g,' ');
-   select.add(new Option(name,String(i)));
   });
+  showOptions();
   status.textContent=files.length?'Wybierz zestaw, aby rozpocząć.':'Brak plików CSV w folderze fiszki.';
  }catch(e){status.textContent='Błąd pobierania listy: '+e.message}
- finally{select.disabled=false}
+ finally{select.disabled=false;search.disabled=false}
 }
 function render(){
  card.hidden=false;card.classList.toggle('answer',answer);
