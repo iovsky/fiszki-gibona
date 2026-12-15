@@ -13,12 +13,12 @@ Treść fiszek (pytania i odpowiedzi) jest zaciągana z plików dostępnych w re
 Jeżeli chcesz współtworzyć z nami ten projekt i zobaczyć w fiszkach swoje pytania i odpowiedzi - podeślij nam je w pliku .xslx lub .csv z dwoma kolumnami:
 
 * question (pytanie)
-* answer
+* answer (odpowiedź)
 
 # autorzy i kontakt
 
-Andrzej Jędrzejowski: jerzejowski\_andrzej@proton.me
-Karol Jędrzejowski
+* Andrzej Jędrzejowski: jerzejowski\_andrzej@proton.me
+* Karol Jędrzejowski
 
 # docenienie
 
